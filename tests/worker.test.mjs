@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker,{defaults} from '../src/worker.js';
+import {createDb} from './d1-mock.mjs';
+const origin='https://fidelidade.example';
+test('Fluxo completo persistente: autenticação, perfis, personalização, selos, histórico, recuperação, arquivo e lixeira',async()=>{
+ const DB=createDb(),env={DB,ADMIN_SETUP_KEY:'chave-teste-privada'};
+ let adminCookie='',customerCookie='';
+ async function req(path,method='GET',data,who='none',want=200,originHeader=origin){
+  const headers={};if(method!=='GET'){headers['Content-Type']='application/json';headers.Origin=originHeader;}
+  if(who==='admin')headers.Cookie=adminCookie;if(who==='customer')headers.Cookie=customerCookie;
+  const r=await worker.fetch(new Request(origin+'/api'+path,{method,headers,...(method!=='GET'?{body:JSON.stringify(data||{})}:{})}),env);
+  const j=await r.json();assert.equal(r.status,want,JSON.stringify(j));const cookie=r.headers.get('set-cookie');
+  if(cookie){if(cookie.startsWith('vf_admin='))adminCookie=cookie.split(';')[0];else customerCookie=cookie.split(';')[0];}
+  return j;
+ }
+ assert.equal((await req('/public')).customer,null);
+ await req('/admin/settings','GET',null,'none',401);
+ await req('/admin/login','POST',{username:'admim',password:'viralize2027'},'none',401);
+ await req('/admin/login','POST',{username:'admim',password:'viralize2027',setupKey:'chave-teste-privada'});
+ await req('/admin/settings','GET',null,'admin',403);
+ await req('/admin/profile','POST',{username:'dono',displayName:'Meu Perfil',avatar:'',currentPassword:'viralize2027',newPassword:'uma-senha-segura-2027'},'admin');
+ await req('/admin/settings','PUT',{...defaults,businessName:'Hamburgueria Demo',goal:3,rewardName:'Hambúrguer grátis',whatsapp:'85999999999',address:'Rua Exemplo 123',button:'#FF8800'},'admin');
+ assert.equal((await req('/public')).settings.businessName,'Hamburgueria Demo');
+ assert.equal((await req('/public')).settings.whatsapp,'5585999999999');
+ await req('/customer/register','POST',{name:'Maria Silva',phone:'85988888888'},'none',201);
+ const c=(await req('/public','GET',null,'customer')).customer;assert.equal(c.name,'Maria Silva');
+ const id=c.id,code=(await req('/customer/code','GET',null,'customer')).code;assert.equal(code.length,64);
+ await req('/customer/register','POST',{name:'Outra',phone:'85988888888'},'none',409);
+ await req('/admin/customers/'+id+'/action','POST',{action:'add'},'customer',401);
+ await req('/admin/customers/'+id+'/action','POST',{action:'add'},'admin',403,'https://bad.example');
+ for(let i=0;i<3;i++)await req('/admin/customers/'+id+'/action','POST',{action:'add'},'admin');
+ await req('/admin/customers/'+id+'/action','POST',{action:'add'},'admin',409);
+ assert.equal((await req('/public','GET',null,'customer')).customer.points,3);
+ await req('/admin/customers/'+id+'/action','POST',{action:'redeem'},'admin');
+ assert.equal((await req('/public','GET',null,'customer')).customer.redemptions,1);
+ assert.equal((await req('/public','GET',null,'customer')).customer.points,0);
+ assert.equal((await req('/admin/customers/'+id+'/history','GET',null,'admin')).history.length,4);
+ await req('/admin/customers/'+id,'PUT',{name:'Maria Editada',phone:'85988888888'},'admin');
+ assert.equal((await req('/admin/customers?status=active&q=Maria','GET',null,'admin')).total,1);
+ assert.equal((await req('/admin/customers?status=active&q=999','GET',null,'admin')).total,0);
+ await req('/customer/logout','POST',{},'customer');
+ await req('/customer/access','POST',{code});
+ assert.equal((await req('/public','GET',null,'customer')).customer.name,'Maria Editada');
+ await req('/admin/customers/'+id+'/action','POST',{action:'archive'},'admin');
+ assert.equal((await req('/public','GET',null,'customer')).customer,null);
+ await req('/admin/customers/'+id+'/action','POST',{action:'trash'},'admin');
+ await req('/admin/customers/'+id+'/action','POST',{action:'restore'},'admin');
+ assert.equal((await req('/admin/customers?status=archived','GET',null,'admin')).total,1);
+ await req('/admin/bulk','POST',{action:'restore',status:'archived'},'admin');
+ assert.equal((await req('/public','GET',null,'customer')).customer.name,'Maria Editada');
+ const newCode=(await req('/admin/customers/'+id+'/action','POST',{action:'code'},'admin')).code;
+ await req('/customer/access','POST',{code},'none',401);
+ await req('/customer/access','POST',{code:newCode});
+ await req('/admin/bulk','POST',{action:'trash',status:'active'},'admin');
+ await req('/admin/bulk','POST',{action:'purge',status:'trash',confirm:'NO'},'admin',400);
+ await req('/admin/bulk','POST',{action:'purge',status:'trash',confirm:'APAGAR'},'admin');
+ assert.equal((await req('/admin/customers?status=trash','GET',null,'admin')).total,0);
+ assert.equal((await req('/public','GET',null,'customer')).customer,null);
+ await req('/admin/logout','POST',{},'admin');
+ await req('/admin/login','POST',{username:'dono',password:'uma-senha-segura-2027'});
+ assert.equal((await req('/admin/settings','GET',null,'admin')).settings.goal,3);
+});
