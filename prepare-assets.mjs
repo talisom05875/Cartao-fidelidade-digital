@@ -12,10 +12,12 @@ const heicEntry=require.resolve('heic-to/csp');
 const heicDir=dirname(heicEntry);
 cpSync(heicDir,local('heic'),{recursive:true,force:true});
 if(basename(heicEntry)!=='heic-to.js')copyFileSync(heicEntry,local('heic/heic-to.js'));
-copyFileSync(require.resolve('qrcode-generator'),local('qrcode.js'));
+copyFileSync(require.resolve('jsqr'),local('jsqr.js'));
 copyFileSync(require.resolve('utif'),local('utif.js'));
 copyFileSync(require.resolve('pako/dist/pako.min.js'),local('pako.js'));
-for(const file of ['heic/heic-to.js','qrcode.js','utif.js','pako.js']){
+for(const file of ['heic/heic-to.js','jsqr.js','utif.js','pako.js']){
  if(!existsSync(local(file)))throw new Error('Dependência ausente: '+file);
 }
-console.log('Imagens HEIC/TIFF e QR Code: arquivos preparados.');
+const qrLicense=join(dirname(require.resolve('jsqr')),'..','LICENSE');
+if(existsSync(qrLicense))copyFileSync(qrLicense,local('jsqr-LICENSE.txt'));
+console.log('Imagens e leitor de QR Code: arquivos preparados.');
