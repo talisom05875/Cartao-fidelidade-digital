@@ -133,7 +133,7 @@ async function api(req,env,url){
     if(a.must_change&&!p)fail(400,"Escolha uma nova senha para continuar.");
     const change=!!p||username!==a.username;
     if(change&&!equal(await passwordHash(String(b.currentPassword||"").slice(0,200),a.salt),a.password_hash))fail(400,"Senha atual incorreta.");
-    if(p&&(p.length<10||p.length>200||p==="viralize2027"))fail(400,"Use uma senha diferente com 10 a 200 caracteres.");
+    if(p&&(p.length<6||p.length>200||p==="viralize2027"))fail(400,"Use uma senha diferente com 6 a 200 caracteres.");
     const salt=p?random(16):a.salt,ph=p?await passwordHash(p,salt):a.password_hash;
     const token=cookies(req).vf_admin;
     const ops=[db.prepare("UPDATE admin SET username=?,display_name=?,avatar=?,password_hash=?,salt=?,must_change=0 WHERE id=1").bind(username,displayName,avatar,ph,salt)];
@@ -202,7 +202,7 @@ async function api(req,env,url){
 function secure(response){
   const h=new Headers(response.headers);
   h.set("X-Content-Type-Options","nosniff");h.set("Referrer-Policy","no-referrer");h.set("X-Frame-Options","DENY");
-  h.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
+  h.set("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
   return new Response(response.body,{status:response.status,headers:h});
 }
 export default {async fetch(req,env){
