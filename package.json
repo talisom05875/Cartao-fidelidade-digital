@@ -1,6 +1,6 @@
 {
   "name": "viralize-fidelidade",
-  "version": "1.1.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,8 +16,8 @@
   },
   "dependencies": {
     "heic-to": "1.6.7",
-    "qrcode-generator": "1.4.4",
     "utif": "3.1.0",
-    "pako": "1.0.11"
+    "pako": "1.0.11",
+    "jsqr": "1.4.0"
   }
 }
