@@ -41,7 +41,7 @@ function loginForm(initial=false){document.title='Viralize Fidelidade · Adminis
 function shell(content,title){
   const navs=[['customers','▦','Clientes'],['settings','✦','Personalização'],['profile','●','Meu perfil']];
   document.title='Viralize Fidelidade · '+title;
-  app.innerHTML='<div class="admin-shell"><aside class="sidebar"><div class="sidebar-brand"><span class="bolt">ϟ</span><div><div class="sidebar-title">Viralize</div><div class="sidebar-sub">FIDELIDADE</div></div></div><nav><div class="nav-title">GERENCIAMENTO</div>'+navs.map(([key,icon,label])=>'<button class="nav-btn '+(tab===key?'active':'')+'" data-action="tab" data-tab="'+key+'" '+(admin.mustChange&&key!=='profile'?'disabled':'')+'><span class="nav-icon">'+icon+'</span>'+label+'</button>').join('')+'</nav><div class="sidebar-foot"><div class="sidebar-profile row"><div class="avatar">'+(image(admin.avatar,'')||esc(initials(admin.displayName)))+'</div><div style="min-width:0"><b>'+esc(admin.displayName)+'</b><div class="small">'+esc(admin.username)+'</div></div></div><button class="nav-btn" data-action="logout">↪ Sair do painel</button></div></aside><main class="admin-main"><header class="topbar"><h2>'+esc(title)+'</h2><div class="row"><a href="/" target="_blank" rel="noopener" class="btn outline smallbtn">Ver site ↗</a>'+btn('Copiar link','copy-link','outline smallbtn')+''+btn('Sair','logout','light smallbtn')+'</div></header><div class="workspace">'+content+'</div></main></div>';
+  app.innerHTML='<div class="admin-shell"><aside class="sidebar"><div class="sidebar-brand"><span class="bolt">ϟ</span><div><div class="sidebar-title">Viralize</div><div class="sidebar-sub">FIDELIDADE</div></div></div><nav><div class="nav-title">GERENCIAMENTO</div>'+navs.map(([key,icon,label])=>'<button class="nav-btn '+(tab===key?'active':'')+'" data-action="tab" data-tab="'+key+'" '+(admin.mustChange&&key!=='profile'?'disabled':'')+'><span class="nav-icon">'+icon+'</span>'+label+'</button>').join('')+'</nav><div class="sidebar-foot"><div class="sidebar-profile row"><div class="avatar">'+(image(admin.avatar,'')||esc(initials(admin.displayName)))+'</div><div style="min-width:0"><b>'+esc(admin.displayName)+'</b><div class="small">'+esc(admin.username)+'</div></div></div><button class="nav-btn" data-action="logout">↪ Sair do painel</button></div></aside><main class="admin-main"><header class="topbar"><h2>'+esc(title)+'</h2><div class="row"><a href="/" target="_blank" rel="noopener" class="btn outline smallbtn">Ver site ↗</a>'+btn('QR Code','show-qr','outline smallbtn')+''+btn('Sair','logout','light smallbtn')+'</div></header><div class="workspace">'+content+'</div></main></div>';
 }
 const statusLabels={active:'Ativos',archived:'Arquivados',trash:'Lixeira'};
 const heading=(title,sub,action='')=>'<div class="page-heading"><div><h1>'+title+'</h1><p>'+sub+'</p></div>'+action+'</div>';
@@ -66,7 +66,7 @@ function customerDetail(id){const c=listData.customers.find(x=>x.id===id);if(!c)
 const palette=['#FFFFFF','#F7F7F4','#EDE9E3','#D8D8D8','#A8A8A8','#6B7280','#333333','#171717','#000000','#FFD600','#F59E0B','#FF7A00','#F97316','#DC2626','#B91C1C','#F472B6','#DB2777','#A855F7','#7C3AED','#4F46E5','#2563EB','#0EA5E9','#06B6D4','#14B8A6','#10B981','#16A34A','#84CC16','#A3E635','#92400E','#8B5E3C','#F4B8A5','#FDE68A'];
 const colorDefs=[['background','Fundo da página'],['foreground','Texto da página'],['card','Fundo do cartão'],['cardText','Texto do cartão'],['button','Cor dos botões'],['buttonText','Texto dos botões'],['stamp','Cor dos selos']];
 function colorPicker([key,label]){return '<div class="color-field"><div class="between"><span class="color-label">'+label+'</span><span class="tiny muted" id="value-'+key+'">'+esc(draft[key])+'</span></div><div class="palette" data-palette="'+key+'">'+palette.map(v=>'<button type="button" title="'+v+'" aria-label="'+label+' '+v+'" data-action="color" data-key="'+key+'" data-value="'+v+'" class="swatch '+(v.toUpperCase()===draft[key].toUpperCase()?'selected':'')+'" style="--color:'+v+'"></button>').join('')+'<input aria-label="Cor personalizada: '+label+'" class="custom-color" type="color" data-color="'+key+'" value="'+esc(draft[key])+'"></div></div>';}
-const imageField=(key,label,value)=>'<div class="field"><span>'+label+'</span><div class="image-upload"><div class="image-preview" data-image-preview="'+key+'">'+(image(value,'')||'▧')+'</div><div><label class="upload-btn">Escolher imagem<input type="file" accept="image/jpeg,image/png,image/webp" data-image="'+key+'"></label> '+btn('Remover','remove-image','outline smallbtn','data-key="'+key+'"')+'<div class="tiny muted" style="margin-top:5px">JPG, PNG ou WebP. A imagem será otimizada automaticamente.</div></div></div></div>';
+const imageField=(key,label,value)=>'<div class="field"><span>'+label+'</span><div class="image-upload"><div class="image-preview" data-image-preview="'+key+'">'+(image(value,'')||'▧')+'</div><div><label class="upload-btn">Escolher imagem<input type="file" accept="image/*,.heic,.heif,.tif,.tiff,.avif,.bmp,.gif,.svg,.jpe,.jfif" data-image="'+key+'"></label> '+btn('Remover','remove-image','outline smallbtn','data-key="'+key+'"')+'<div class="tiny muted" style="margin-top:5px">Escolha uma foto. O sistema converte e otimiza automaticamente, inclusive HEIC do iPhone.</div></div></div></div>';
 function statusControls(key){const s=draft[key];return '<div class="section-status"><span class="status-pill '+(s==='archived'?'archive':s==='trash'?'trash':'')+'">'+({active:'Visível',archived:'Arquivado',trash:'Na lixeira'}[s])+'</span>'+(s==='active'?btn('Arquivar','section-state','outline smallbtn','data-key="'+key+'" data-value="archived"'):'')+(s!=='active'?btn('Restaurar','section-state','outline smallbtn','data-key="'+key+'" data-value="active"'):'')+(s==='trash'?btn('Apagar de vez','section-state','danger smallbtn','data-key="'+key+'" data-value="purge"'):btn('Mover à lixeira','section-state','danger smallbtn','data-key="'+key+'" data-value="trash"'))+'</div>';}
 const panel=(title,sub,content)=>'<section class="panel"><div class="panel-heading"><h2>'+title+'</h2>'+(sub?'<p>'+sub+'</p>':'')+'</div>'+content+'</section>';
 function renderSettings(){
@@ -83,18 +83,95 @@ function updatePreview(){const el=app.querySelector('#preview');if(el){el.setAtt
 function syncDraft(form){if(!form)return;for(const [k,v] of new FormData(form).entries()){if(k in draft&&typeof v==='string')draft[k]=k==='goal'?Number(v):v;}}
 function updateColor(key,value){if(!draft||!/^#[a-f0-9]{6}$/i.test(value))return;draft[key]=value.toUpperCase();const el=app.querySelector('[data-palette="'+key+'"]');if(el){el.querySelectorAll('.swatch').forEach(b=>b.classList.toggle('selected',b.dataset.value===draft[key]));el.querySelector('input').value=draft[key];}const label=app.querySelector('#value-'+key);if(label)label.textContent=draft[key];updatePreview();}
 function renderProfile(){
- profileDraft={...admin};shell(heading('Meu perfil','Atualize seus dados de acesso e a foto do administrador.')+'<form data-form="profile" class="profile-panel">'+(admin.mustChange?'<div class="notice" style="margin-bottom:18px">Por segurança, altere a senha padrão antes de usar o painel.</div>':'')+panel('Dados do administrador','', '<div class="stack">'+imageField('avatar','Foto do perfil',admin.avatar)+field('Nome de exibição','displayName',admin.displayName,'text','required maxlength="100"')+field('Login','username',admin.username,'text','required minlength="3" maxlength="60" autocomplete="username"')+'</div>')+panel('Senha de acesso','Informe a senha atual para alterar o login ou a senha.','<div class="stack">'+field('Senha atual','currentPassword','','password','autocomplete="current-password" '+(admin.mustChange?'required':''))+field('Nova senha','newPassword','','password','minlength="10" maxlength="200" autocomplete="new-password" '+(admin.mustChange?'required':''))+'<span class="tiny muted">Mínimo de 10 caracteres. Deixe em branco para manter a senha atual.</span>'+field('Confirmar nova senha','confirmPassword','','password','autocomplete="new-password" maxlength="200"')+'</div>')+'<div class="form-error error hidden" style="margin:10px 0"></div><button class="btn yellow" type="submit">Salvar perfil</button></form>','Meu perfil');
+ profileDraft={...admin};shell(heading('Meu perfil','Atualize seus dados de acesso e a foto do administrador.')+'<form data-form="profile" class="profile-panel">'+(admin.mustChange?'<div class="notice" style="margin-bottom:18px">Por segurança, altere a senha padrão antes de usar o painel.</div>':'')+panel('Dados do administrador','', '<div class="stack">'+imageField('avatar','Foto do perfil',admin.avatar)+field('Nome de exibição','displayName',admin.displayName,'text','required maxlength="100"')+field('Login','username',admin.username,'text','required minlength="3" maxlength="60" autocomplete="username"')+'</div>')+panel('Senha de acesso','Informe a senha atual para alterar o login ou a senha.','<div class="stack">'+field('Senha atual','currentPassword','','password','autocomplete="current-password" '+(admin.mustChange?'required':''))+field('Nova senha','newPassword','','password','minlength="6" maxlength="200" autocomplete="new-password" '+(admin.mustChange?'required':''))+'<span class="tiny muted">Mínimo de 6 caracteres. Deixe em branco para manter a senha atual.</span>'+field('Confirmar nova senha','confirmPassword','','password','autocomplete="new-password" maxlength="200"')+'</div>')+'<div class="form-error error hidden" style="margin:10px 0"></div><button class="btn yellow" type="submit">Salvar perfil</button></form>','Meu perfil');
 }
 async function openTab(next){if(admin.mustChange&&next!=='profile')return;if(tab==='settings'&&draft&&JSON.stringify(draft)!==JSON.stringify(config)&&next!=='settings'&&!confirm('Sair sem salvar as alterações de personalização?'))return;tab=next;if(tab==='profile')renderProfile();else if(tab==='settings'){draft=structuredClone(config);renderSettings()}else{await loadCustomers()}}
 async function enterAdmin(){const j=await api('/admin/session');admin=j.admin;if(!admin){const s=await api('/admin/setup');loginForm(s.initial);return}if(admin.mustChange){tab='profile';renderProfile();return}config=(await api('/admin/settings')).settings;tab='customers';await loadCustomers();}
-async function fileToImage(file){
- if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Escolha uma imagem JPG, PNG ou WebP.');
- if(file.size>20*1024*1024)throw new Error('Imagem muito grande. Limite: 20 MB.');
- const url=URL.createObjectURL(file);try{const im=new Image();im.src=url;await im.decode();const max=800,scale=Math.min(1,max/Math.max(im.width,im.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(im.width*scale));canvas.height=Math.max(1,Math.round(im.height*scale));const ctx=canvas.getContext('2d');ctx.drawImage(im,0,0,canvas.width,canvas.height);let data=canvas.toDataURL('image/webp',.85);if(data.length>350000)data=canvas.toDataURL('image/webp',.6);if(data.length>350000){canvas.width=Math.max(1,canvas.width*.65);canvas.height=Math.max(1,canvas.height*.65);canvas.getContext('2d').drawImage(im,0,0,canvas.width,canvas.height);data=canvas.toDataURL('image/webp',.65)}if(!safeImage(data)||data.length>350000)throw new Error('Não foi possível reduzir a imagem.');return data;}finally{URL.revokeObjectURL(url)}
+// A imagem original é decodificada no aparelho e convertida para um formato web.
+const loadedScripts=new Map();
+function loadScript(url){
+ if(!loadedScripts.has(url))loadedScripts.set(url,new Promise((resolve,reject)=>{
+  const el=document.createElement('script');el.src=url;el.onload=resolve;el.onerror=()=>{el.remove();loadedScripts.delete(url);reject(new Error('Biblioteca de conversão indisponível. Confira o comando de build.'))};document.head.append(el);
+ }));
+ return loadedScripts.get(url);
 }
+async function nativeImage(blob){
+ if(typeof createImageBitmap==='function'){
+  try{return await createImageBitmap(blob,{imageOrientation:'from-image'});}catch{}
+ }
+ const url=URL.createObjectURL(blob);
+ try{
+  const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error('Imagem não reconhecida.'));im.src=url;});
+  return im;
+ }finally{URL.revokeObjectURL(url)}
+}
+async function tiffImage(file){
+ await loadScript('/vendor/pako.js');await loadScript('/vendor/utif.js');
+ const buf=await file.arrayBuffer(),ifds=window.UTIF.decode(buf),first=ifds[0];
+ if(!first)throw new Error('Não foi possível abrir o TIFF.');
+ const width=first.t256?.[0],height=first.t257?.[0];
+ if(!width||!height||width*height>45000000)throw new Error('Imagem TIFF muito grande.');
+ window.UTIF.decodeImage(buf,first);const rgba=window.UTIF.toRGBA8(first);
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba),width,height),0,0);return canvas;
+}
+async function decodePhoto(file){
+ try{return await nativeImage(file)}catch{}
+ const name=(file.name||'').toLowerCase(),type=(file.type||'').toLowerCase();
+ const header=new Uint8Array(await file.slice(0,24).arrayBuffer());
+ const tiff=/\.tiff?$/.test(name)||type.includes('tiff')||(header[0]===73&&header[1]===73&&header[2]===42)||(header[0]===77&&header[1]===77&&header[3]===42);
+ if(tiff)return tiffImage(file);
+ // HEIF/HEIC também é identificado pela assinatura, mesmo sem extensão/MIME.
+ const marker=String.fromCharCode(...header.slice(4,12));
+ if(/\.hei[cf]$/.test(name)||/hei[cf]/.test(type)||marker.startsWith('ftyp')){
+  const {heicTo,isHeic}=await import('/vendor/heic/heic-to.js');
+  if(await isHeic(file)){
+   const converted=await heicTo({blob:file,type:'image/jpeg',quality:.86});
+   return nativeImage(converted);
+  }
+ }
+ throw new Error('Não foi possível abrir esta imagem. Confira se o arquivo é uma foto válida e tente novamente.');
+}
+async function fileToImage(file){
+ if(!file||!file.size)throw new Error('Selecione uma foto válida.');
+ if(file.size>30*1024*1024)throw new Error('A imagem excede 30 MB.');
+ let source;
+ try{source=await decodePhoto(file)}catch(err){console.warn('Falha ao decodificar imagem',err);throw new Error('Não consegui abrir essa foto. Tente outra imagem ou confira se o formato é válido.');}
+ try{
+  const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height;
+  if(!w||!h)throw new Error('Imagem inválida.');
+  const canvas=document.createElement('canvas');let max=Math.min(900,Math.max(w,h));
+  for(let attempt=0;attempt<7;attempt++){
+   const scale=Math.min(1,max/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+   const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,canvas.width,canvas.height);
+   for(const quality of [.88,.72,.56]){
+    const data=canvas.toDataURL('image/webp',quality);
+    if(safeImage(data)&&data.length<=350000)return data;
+   }
+   // Navegadores sem suporte a WebP exportam PNG; JPEG é alternativa para fotos.
+   ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.globalCompositeOperation='source-over';
+   const jpeg=canvas.toDataURL('image/jpeg',.75);
+   if(safeImage(jpeg)&&jpeg.length<=350000)return jpeg;
+   max*=.72;
+  }
+  throw new Error('Não foi possível otimizar essa imagem.');
+ }finally{source.close?.()}
+}
+async function showQr(){
+ await loadScript('/vendor/qrcode.js');
+ const url=location.origin+'/';
+ const qr=window.qrcode(0,'M');qr.addData(url,'Byte');qr.make();
+ const n=qr.getModuleCount(),scale=18,quiet=4,canvas=document.createElement('canvas');
+ canvas.width=canvas.height=(n+quiet*2)*scale;const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+quiet)*scale,(y+quiet)*scale,scale,scale);
+ const data=canvas.toDataURL('image/png');
+ showModal('QR Code do estabelecimento','<div class="stack"><p class="small muted">O cliente aponta a câmera do celular para abrir o cartão. Imprima, coloque no balcão ou compartilhe digitalmente.</p><img alt="QR Code para acessar o cartão" src="'+data+'" style="width:260px;height:auto;margin:auto;border:1px solid #eee;border-radius:12px"><div class="codebox">'+esc(url)+'</div><a class="btn yellow block" href="'+data+'" download="qr-fidelidade.png">Baixar QR Code PNG</a>'+btn('Copiar link','copy-link','outline block')+'<p class="tiny muted">Grátis, sem cadastro e sem prazo de validade enquanto o endereço continuar funcionando.</p></div>');
+}
+let pendingUploads=0;
 function setImage(key,value){if(tab==='profile')profileDraft[key]=value;else draft[key]=value;const prev=app.querySelector('[data-image-preview="'+key+'"]');if(prev)prev.innerHTML=image(value)||'▧';if(tab==='settings')updatePreview();}
 document.addEventListener('input',e=>{const t=e.target;if(t.matches('[data-color]'))updateColor(t.dataset.color,t.value);else if(t.closest('[data-form="settings"]')&&t.name&&t.name in draft){draft[t.name]=t.name==='goal'?Number(t.value):t.value;updatePreview();}});
-document.addEventListener('change',async e=>{const t=e.target;if(t.matches('[data-image]')&&t.files?.[0]){try{setImage(t.dataset.image,await fileToImage(t.files[0]));toast('Imagem pronta. Salve as alterações.')}catch(err){toast(err.message)}finally{t.value=''}}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.matches('[data-image]')&&t.files?.[0]){const file=t.files[0],key=t.dataset.image,form=t.closest('form');pendingUploads++;t.disabled=true;toast('Preparando a imagem…');try{const data=await fileToImage(file);if(!form?.isConnected){toast('A tela mudou. Selecione a imagem novamente.');return;}setImage(key,data);toast('Imagem pronta. Salve as alterações.')}catch(err){toast(err.message)}finally{pendingUploads--;t.value='';t.disabled=false}}});
 async function doCustomerAction(id,op){
  let confirmValue;
  if(op==='redeem'&&!confirm('Confirmar a entrega da recompensa? Os selos necessários serão descontados.'))return;
@@ -117,6 +194,7 @@ document.addEventListener('click',async e=>{
   else if(a==='access')accessModal();
   else if(a==='refresh'){await loadPublic();toast('Cartão atualizado.');}
   else if(a==='customer-code'){const j=await api('/customer/code');codeModal(j.code);}
+  else if(a==='show-qr'){await showQr();}
   else if(a==='copy-link'){const link=location.origin+'/';try{await navigator.clipboard.writeText(link);toast('Link do cartão copiado!')}catch{showModal('Link do cartão','<div class="codebox">'+esc(link)+'</div><p class="small muted">Copie o endereço para compartilhar com seus clientes.</p>')}}
   else if(a==='copy-code'){const code=modal.querySelector('#access-code').textContent;try{await navigator.clipboard.writeText(code);toast('Código copiado!')}catch{const range=document.createRange();range.selectNodeContents(modal.querySelector('#access-code'));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);toast('Código selecionado. Copie manualmente.');}}
   else if(a==='customer-logout'){if(confirm('Sair do cartão? Tenha seu código de acesso para entrar novamente.')){await api('/customer/logout','POST');await loadPublic()}}
@@ -138,7 +216,7 @@ document.addEventListener('click',async e=>{
  }catch(err){toast(err.message);if(err.status===401&&location.pathname.startsWith('/admin'))await enterAdmin().catch(failure)}finally{b.disabled=false;}
 });
 document.addEventListener('submit',async e=>{
- const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const op=f.dataset.form,b=f.querySelector('button[type="submit"]');if(b?.disabled)return;if(b)b.disabled=true;clearError(f);const data=Object.fromEntries(new FormData(f));
+ const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const op=f.dataset.form,b=f.querySelector('button[type="submit"]');if(pendingUploads&&(op==='settings'||op==='profile')){toast('Aguarde a imagem terminar de carregar.');return;}if(b?.disabled)return;if(b)b.disabled=true;clearError(f);const data=Object.fromEntries(new FormData(f));
  try{
   if(op==='register'||op==='access'){await api('/customer/'+op,'POST',data);closeModal();await loadPublic();if(op==='register'){const j=await api('/customer/code');codeModal(j.code,'Cartão criado! Guarde seu código.')}else toast('Cartão acessado!')}
   else if(op==='login'){await api('/admin/login','POST',data);await enterAdmin()}
