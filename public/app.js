@@ -157,14 +157,114 @@ async function fileToImage(file){
   throw new Error('Não foi possível otimizar essa imagem.');
  }finally{source.close?.()}
 }
+// Codificador QR Model 2 local (modo byte, correção L/M, versões 1 a 10).
+// Não depende de CDN, pacote instalado ou requisição a terceiros.
+function qrMatrix(text, forcedMask=null, levelOverride=null){
+ const bytes=Array.from(new TextEncoder().encode(text));
+ const blocksL=[null,[[26,19]],[[44,34]],[[70,55]],[[100,80]],[[134,108]],[[86,68],[86,68]],[[98,78],[98,78]],[[121,97],[121,97]],[[146,116],[146,116]],[[86,68],[86,68],[87,69],[87,69]]];
+ const blocksM=[null,[[26,16]],[[44,28]],[[70,44]],[[50,32],[50,32]],[[67,43],[67,43]],[[43,27],[43,27],[43,27],[43,27]],[[49,31],[49,31],[49,31],[49,31]],[[60,38],[60,38],[61,39],[61,39]],[[58,36],[58,36],[58,36],[59,37],[59,37]],[[69,43],[69,43],[69,43],[69,43],[70,44]]];
+ const centers=[null,[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50]];
+ let version=0,blocks,level;
+ for(const candidate of (levelOverride?[levelOverride]:['M','L'])){
+  const table=candidate==='M'?blocksM:blocksL;
+  for(let v=1;v<=10;v++){
+   const capacity=table[v].reduce((sum,p)=>sum+p[1],0)*8;
+   if(4+(v<10?8:16)+bytes.length*8<=capacity){version=v;blocks=table[v];level=candidate;break;}
+  }
+  if(version)break;
+ }
+ if(!version)throw new Error('O endereço é longo demais para gerar o QR Code.');
+ const capacity=blocks.reduce((sum,p)=>sum+p[1],0)*8,bits=[];
+ const append=(value,len)=>{for(let i=len-1;i>=0;i--)bits.push((value>>>i)&1);};
+ append(4,4);append(bytes.length,version<10?8:16);for(const b of bytes)append(b,8);
+ append(0,Math.min(4,capacity-bits.length));while(bits.length%8)bits.push(0);
+ let pad=0;while(bits.length<capacity){append(pad++%2===0?236:17,8);}
+ const data=[];for(let i=0;i<bits.length;i+=8)data.push(bits.slice(i,i+8).reduce((n,b)=>(n<<1)|b,0));
+ // Reed-Solomon no campo GF(256), com polinômio primitivo 0x11D.
+ const exp=Array(512).fill(0),log=Array(256).fill(0);
+ for(let i=0,x=1;i<255;i++){exp[i]=x;log[x]=i;x<<=1;if(x&256)x^=285;}for(let i=255;i<512;i++)exp[i]=exp[i-255];
+ const mul=(a,b)=>a&&b?exp[log[a]+log[b]]:0;
+ function remainder(words,degree){
+  let gen=[1];
+  for(let i=0;i<degree;i++){const next=Array(gen.length+1).fill(0);for(let j=0;j<gen.length;j++){next[j]^=gen[j];next[j+1]^=mul(gen[j],exp[i]);}gen=next;}
+  const result=words.concat(Array(degree).fill(0));
+  for(let i=0;i<words.length;i++){const k=result[i];if(k)for(let j=0;j<gen.length;j++)result[i+j]^=mul(gen[j],k);}
+  return result.slice(words.length);
+ }
+ const chunks=[],checks=[];let at=0;
+ for(const [total,count] of blocks){const part=data.slice(at,at+count);at+=count;chunks.push(part);checks.push(remainder(part,total-count));}
+ const code=[];
+ for(const group of [chunks,checks])for(let i=0;i<Math.max(...group.map(x=>x.length));i++)for(const chunk of group)if(i<chunk.length)code.push(chunk[i]);
+ const n=17+version*4;
+ const bch=(value,shift,poly)=>{let r=value<<shift;const degree=Math.floor(Math.log2(poly));while(r&&Math.floor(Math.log2(r))>=degree)r^=poly<<(Math.floor(Math.log2(r))-degree);return (value<<shift)|r;};
+ const masks=[
+  (r,c)=>(r+c)%2===0,(r,c)=>r%2===0,(r,c)=>c%3===0,(r,c)=>(r+c)%3===0,
+  (r,c)=>(Math.floor(r/2)+Math.floor(c/3))%2===0,
+  (r,c)=>(r*c)%2+(r*c)%3===0,(r,c)=>((r*c)%2+(r*c)%3)%2===0,
+  (r,c)=>((r*c)%3+(r+c)%2)%2===0
+ ];
+ function draw(mask){
+  const m=Array.from({length:n},()=>Array(n).fill(null));
+  const set=(r,c,v)=>{if(r>=0&&r<n&&c>=0&&c<n)m[r][c]=!!v;};
+  // Os três padrões de localização incluem uma borda branca.
+  for(const [row,col] of [[3,3],[3,n-4],[n-4,3]])for(let dr=-4;dr<=4;dr++)for(let dc=-4;dc<=4;dc++){
+   const d=Math.max(Math.abs(dr),Math.abs(dc));set(row+dr,col+dc,d!==2&&d!==4);
+  }
+  for(const row of centers[version])for(const col of centers[version]){
+   if(m[row][col]!==null)continue;
+   for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++)set(row+dr,col+dc,Math.max(Math.abs(dr),Math.abs(dc))!==1);
+  }
+  for(let i=8;i<n-8;i++){if(m[6][i]===null)set(6,i,i%2===0);if(m[i][6]===null)set(i,6,i%2===0);}
+  const format=bch(((level==='L'?1:0)<<3)|mask,10,0x537)^0x5412;
+  for(let i=0;i<15;i++){
+   const bit=(format>>>i)&1;
+   set(i<6?i:i<8?i+1:n-15+i,8,bit);
+   set(8,i<8?n-i-1:i===8?7:14-i,bit);
+  }
+  set(n-8,8,true);
+  if(version>=7){const vb=bch(version,12,0x1f25);for(let i=0;i<18;i++){const bit=(vb>>>i)&1,a=n-11+(i%3),b=Math.floor(i/3);set(b,a,bit);set(a,b,bit);}}
+  let bitIndex=0,up=true;
+  for(let right=n-1;right>0;right-=2){
+   if(right===6)right--;
+   for(let v=0;v<n;v++){
+    const row=up?n-1-v:v;
+    for(const col of [right,right-1])if(m[row][col]===null){
+     const bit=bitIndex<code.length*8?((code[bitIndex>>3]>>>(7-bitIndex%8))&1):0;bitIndex++;
+     set(row,col,!!bit!==masks[mask](row,col));
+    }
+   }
+   up=!up;
+  }
+  return m;
+ }
+ function score(m){
+  let points=0,dark=0;
+  for(let axis=0;axis<2;axis++)for(let i=0;i<n;i++){
+   const row=axis?m.map(r=>r[i]):m[i];let run=1;
+   for(let j=0;j<n;j++){
+    if(!axis&&row[j])dark++;
+    if(j===0)continue;
+    if(row[j]===row[j-1])run++;else{if(run>=5)points+=run-2;run=1;}
+   }
+   if(run>=5)points+=run-2;
+   const s=row.map(v=>v?'1':'0').join('');
+   for(let j=0;j<=n-11;j++)if(s.slice(j,j+11)==='00001011101'||s.slice(j,j+11)==='10111010000')points+=40;
+  }
+  for(let r=0;r<n-1;r++)for(let c=0;c<n-1;c++)if(m[r][c]===m[r+1][c]&&m[r][c]===m[r][c+1]&&m[r][c]===m[r+1][c+1])points+=3;
+  points+=Math.floor(Math.abs(dark*100/(n*n)-50)/5)*10;return points;
+ }
+ let selected=forcedMask??0,best=Infinity,matrix;
+ for(const k of forcedMask===null?[0,1,2,3,4,5,6,7]:[forcedMask]){const candidate=draw(k),p=score(candidate);if(p<best){matrix=candidate;selected=k;best=p;}}
+ return {matrix,version,mask:selected,level};
+}
+
 async function showQr(){
- await loadScript('/vendor/qrcode.js');
  const url=location.origin+'/';
- const qr=window.qrcode(0,'M');qr.addData(url,'Byte');qr.make();
- const n=qr.getModuleCount(),scale=18,quiet=4,canvas=document.createElement('canvas');
+ const {matrix}=qrMatrix(url);
+ const n=matrix.length,scale=24,quiet=4,canvas=document.createElement('canvas');
  canvas.width=canvas.height=(n+quiet*2)*scale;const ctx=canvas.getContext('2d');
  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
- for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+quiet)*scale,(y+quiet)*scale,scale,scale);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(matrix[y][x])ctx.fillRect((x+quiet)*scale,(y+quiet)*scale,scale,scale);
  const data=canvas.toDataURL('image/png');
  showModal('QR Code do estabelecimento','<div class="stack"><p class="small muted">O cliente aponta a câmera do celular para abrir o cartão. Imprima, coloque no balcão ou compartilhe digitalmente.</p><img alt="QR Code para acessar o cartão" src="'+data+'" style="width:260px;height:auto;margin:auto;border:1px solid #eee;border-radius:12px"><div class="codebox">'+esc(url)+'</div><a class="btn yellow block" href="'+data+'" download="qr-fidelidade.png">Baixar QR Code PNG</a>'+btn('Copiar link','copy-link','outline block')+'<p class="tiny muted">Grátis, sem cadastro e sem prazo de validade enquanto o endereço continuar funcionando.</p></div>');
 }
