@@ -1,219 +1,122 @@
-# ⚡ Viralize Fidelidade
+# ⚡ Viralize Fidelidade V1.4 — versão acumulada
 
-Sistema de cartão de fidelidade digital para vender a estabelecimentos.
-Cada instalação é independente: um Worker, um banco D1, um endereço e uma conta
-administrativa. Não há mensalidade de software adicional imposta pelo código;
-consulte os limites e eventuais custos da sua conta Cloudflare.
+Esta versão contém todos os recursos anteriores, inclusive a V1.3 (aplicativo
+instalável, aviso de instalação e Instagram da Viralize), mais o QR Code
+individual de cada cliente e o leitor no painel administrativo.
 
-## O que está incluído
+## ATUALIZAR O SISTEMA JÁ PUBLICADO
 
-- Página responsiva do cliente com logo, nome da loja e cartão de selos.
-- Cadastro de clientes com **nome e WhatsApp**, sem senha.
-- Código de acesso privado para recuperar o cartão em outro dispositivo.
-- Painel administrativo com login e senha alteráveis, foto e nome do perfil.
-- Busca, edição, cadastro manual, adição e remoção de selo, resgate e histórico.
-- Arquivados, lixeira, restauração, exclusão definitiva e operações em massa.
-- Foto e nome da recompensa gratuita; quantidade de selos configurável.
-- Título, descrição, endereço e WhatsApp comercial (botão abre a conversa).
-- Paletas de 32 cores, seletores personalizados e 6 estilos de fonte:
-  fundo da página, texto, fundo e texto do cartão, botão e texto, selos.
-- Prévia visual antes de salvar; ocultação/arquivamento e lixeira das seções
-  de recompensa, informações e contato.
-- Persistência em Cloudflare D1. Os dados não ficam exclusivamente no navegador.
-- Histórico de adição, remoção e resgate no banco e controle de acesso no servidor.
+1. Extraia o ZIP.
+2. Abra o repositório existente do GitHub e faça upload dos arquivos extraídos
+   para a raiz, mantendo suas pastas (public, src, migrations e tests).
+3. **Preserve o seu wrangler.jsonc atual.** Esta versão contém apenas um
+   wrangler.exemplo.jsonc opcional, que não substitui o arquivo configurado.
+4. No Cloudflare, mantenha o Deploy command como:
 
-## 1. Como publicar (GitHub + Cloudflare Workers)
+   `npm run deploy`
 
-**ATENÇÃO:** O projeto é um Worker com banco, não um site estático comum.
-Não publique apenas pelo GitHub Pages ou pelo upload de arquivos da Cloudflare Pages.
-Não funciona abrindo index.html diretamente sem servidor.
+   O comando prepara as bibliotecas do leitor e dos conversores de imagem,
+   antes de publicar o Worker. Se o seu comando já está correto, não mude nada.
+5. Aguarde Deployment successful. Atualize a página (Command + Shift + R no Mac).
+6. Em Personalização, clique em Salvar personalização novamente para gerar
+   os ícones do aplicativo com a marca do estabelecimento.
+7. Teste com um cartão de cliente e a câmera do administrador.
 
-### A. Preparar o GitHub
+**Não apague o D1, não execute novamente as migrações, não altere o segredo
+ADMIN_SETUP_KEY e não redefina o login.** Os cadastros, imagens, configurações
+e históricos já existentes continuam no banco.
 
-1. Crie um repositório privado no GitHub, por exemplo `fidelidade-hamburgueria-joao`.
-2. Extraia o ZIP no computador.
-3. Envie o conteúdo extraído para a raiz do repositório. Na raiz devem aparecer
-   `wrangler.jsonc`, `package.json`, `README.md`, `public/`, `src/` e `migrations/`.
-4. Não envie `.dev.vars`, senhas privadas, node_modules ou dados reais dos clientes.
+## Novo QR Code individual
 
-### B. Criar o banco de dados
+### Cliente
+- Acessa o cartão com nome e WhatsApp no cadastro ou com seu código de acesso
+  existente. O QR individual está disponível logo após o cadastro e para os
+  clientes anteriores, sem precisar recadastrar.
+- Toca em **Mostrar meu QR Code** e apresenta a imagem ao atendente.
+- O QR identifica o registro por um ID aleatório, não contém nome, telefone
+  nem o código secreto de recuperação.
+- Se a câmera do atendente não funcionar, o cliente mostra o código de oito
+  caracteres exibido abaixo do QR.
 
-1. No painel da Cloudflare, encontre **D1 SQL Database** (Storage & Databases).
-2. Crie um banco exclusivo para o estabelecimento, por exemplo `fidelidade-hamburgueria-joao`.
-3. Abra o banco e copie seu **Database ID** (UUID).
-4. No GitHub, edite o arquivo `wrangler.jsonc`:
+### Estabelecimento
+- Entre em /admin e abra Clientes.
+- Toque em **Ler QR Code** e permita acesso à câmera.
+- Aponte a câmera ao cartão do cliente; é possível também selecionar uma foto
+  do QR ou digitar seu código curto.
+- O servidor identifica o cadastro e mostra nome e saldo de selos.
+- Confira e toque em **Confirmar e adicionar +1 selo**.
+- A tela exibe o novo saldo e disponibiliza Ler próximo cliente.
+- Os botões manuais + selo, − selo, Resgatar, busca por WhatsApp e histórico
+  permanecem disponíveis. Clientes arquivados ou na lixeira precisam ser
+  restaurados antes de receber selos.
+- Leitura de QR por si só não altera o saldo. Somente um administrador
+  autenticado pode confirmar a compra. O lançamento verifica o saldo lido para
+  impedir repetição da mesma confirmação e alterações concorrentes.
 
-   - `name`: nome exclusivo do Worker, por exemplo `fidelidade-hamburgueria-joao`.
-   - `database_name`: nome real criado no D1.
-   - `database_id`: substitua `COLE-AQUI-O-ID-DO-BANCO-D1` pelo ID real do banco.
-   - Mantenha `binding` como **DB**.
+## Recursos acumulados
 
-   Salve (commit).
+- Cartão digital, cadastro de nome e WhatsApp e recuperação por código privado.
+- Painel único, senha mínima de seis caracteres, perfil com foto, edição de
+  login/senha, clientes ativos, arquivados e lixeira, buscas e histórico.
+- Personalização de nome, logo, recompensa, quantidade de selos, informação,
+  endereço, WhatsApp, cores e fontes.
+- Imagens inteiras, sem cortes, com conversão local dos formatos comuns, HEIC
+  e TIFF quando o navegador/conversores suportarem. Limite de 30 MB por foto.
+- QR Code público do estabelecimento gerado localmente e gratuito.
+- QR individual e leitor de compras com confirmação.
+- Aplicativo web instalável (PWA) e guia automático por visita no celular,
+  com botão para consultar instruções e instalação direta quando disponível.
+- Nome do app e ícones personalizados ao salvar a configuração.
+- Rodapé fixo Viralize Fidelidade com o link para
+  https://www.instagram.com/souviralize/
 
-### C. Importar o repositório para o Worker
+## Publicação de uma nova empresa
 
-1. Cloudflare → **Workers & Pages** → **Create application** → GitHub.
-2. Escolha o repositório criado.
-3. Nome do projeto: exatamente o mesmo `name` do wrangler.jsonc.
-4. Branch: `main` (ou a branch que você usa).
-5. Root directory: deixe em branco ou use `/` (raiz).
-6. Build command: deixe em branco; o frontend não precisa compilar.
-7. Deploy command: `npx wrangler deploy`.
-8. Clique em **Save and Deploy**. O Worker receberá um endereço `workers.dev`.
+1. Crie um repositório separado para cada empresa e envie os arquivos extraídos.
+2. No Cloudflare, crie um D1 exclusivo em Storage & Databases.
+3. Renomeie/copie wrangler.exemplo.jsonc para wrangler.jsonc. Troque:
+   - name: nome exclusivo do Worker;
+   - database_name: nome do banco D1;
+   - database_id: UUID que o Cloudflare mostra para o banco;
+   - mantenha a binding DB.
+4. Cloudflare Workers & Pages → Create application → GitHub.
+   Conecte o repositório, nome igual ao wrangler.jsonc, root directory /,
+   build command vazio, deploy command `npm run deploy`.
+5. Aplique a migração inicial em D1 uma única vez: copie o SQL em
+   migrations/0001_initial.sql e execute no Console do D1. Alternativamente,
+   após configurar o arquivo e autenticar o Wrangler, use
+   `npm run db:remote`.
+6. Em Settings → Variables and Secrets, crie um segredo com nome
+   ADMIN_SETUP_KEY e um valor privado e exclusivo.
+7. Abra a URL publicada + /admin. Login inicial: admim. Senha inicial:
+   viralize2027. Chave de instalação: seu segredo privado.
+8. Altere o login/senha imediatamente. A chave inicial não é solicitada
+   após a configuração. Utilize uma senha longa e exclusiva, embora o
+   sistema permita no mínimo seis caracteres.
+9. Personalize e salve. Compartilhe apenas o link público da loja com os
+   clientes.
 
-### D. Criar as tabelas (uma vez por banco)
+Cada loja precisa de Worker e Database ID próprios; nunca reutilize o ID
+de um banco de outra empresa se deseja isolamento.
 
-O código inclui a migração `migrations/0001_initial.sql`. Sem as tabelas,
-o site mostrará erro de conexão até concluir esta etapa.
+## Notas técnicas e testes
 
-**Opção recomendada (terminal no seu computador, Node.js 22 ou 24 instalado):**
-
-Abra o terminal dentro da pasta extraída/editada (o arquivo wrangler.jsonc local
-deve ter o mesmo ID e nome de banco configurados no GitHub).
-
-```bash
-npm install
-npx wrangler login
-npm run db:remote
-```
-
-Confirme a aplicação da migração quando solicitado. Esta é a forma recomendada.
-Se preferir usar apenas o GitHub/Cloudflare, configure temporariamente o comando
-de deploy para:
-
-```bash
-npx wrangler d1 migrations apply DB --remote && npx wrangler deploy
-```
-
-O token de build da Cloudflare deve possuir permissão de edição do D1 e de
-deploy do Worker; se a migração falhar por permissão, use o método pelo terminal.
-Depois que a migração for aplicada, você pode voltar o comando de deploy
-para `npx wrangler deploy`.
-
-Alternativamente, no Console do banco D1, execute as instruções do arquivo SQL
-de migração. Para futuras migrações, prefira o Wrangler, que registra as versões
-aplicadas.
-
-### E. Chave privada de instalação e primeiro login
-
-1. Abra o Worker publicado → **Settings** → **Variables and Secrets**.
-2. Adicione uma variável do tipo **Secret**, com o nome:
-   `ADMIN_SETUP_KEY`
-3. Defina um valor longo, aleatório e privado, diferente da senha padrão.
-   Faça isso para **cada estabelecimento**, e nunca coloque esse valor no GitHub.
-4. Salve e publique a alteração do segredo.
-5. Abra o endereço publicado acrescentando `/admin`.
-6. Primeiro login:
-   - Login: **admim** (assim como solicitado; pode ser trocado para admin).
-   - Senha: **viralize2027**.
-   - Chave privada: a que você criou no passo 3.
-7. O sistema exige a troca da senha inicial antes de liberar o painel.
-   Escolha uma senha nova, com pelo menos 10 caracteres.
-8. Depois de trocar a senha, o administrador pode alterar o login, o nome e a foto.
-
-A chave de instalação é solicitada apenas até a troca da senha inicial, impedindo
-que terceiros tomem controle da loja usando as credenciais padrão. Ela não fica
-visível para clientes. Não compartilhe o endereço com clientes enquanto a primeira
-configuração não tiver terminado.
-
-## 2. Como usar
-
-### O responsável pelo estabelecimento
-
-- Acessa `https://SEU-WORKER.workers.dev/admin`.
-- Em Personalização, coloca o nome, logo, cores, fonte, recompensa, informações,
-  endereço e telefone da loja. Clica em **Salvar personalização**.
-- Copia o link público pelo painel e envia aos clientes.
-- Em Clientes, localiza o cliente pelo nome ou pelo WhatsApp.
-- A cada compra elegível, o funcionário autorizado clica em **+ selo**.
-- Se houver erro, usa **− selo**. O histórico registra a alteração.
-- Ao completar a quantidade necessária, clica em **Resgatar** quando entregar
-  a recompensa. O banco desconta os selos necessários sem perder o histórico.
-- O limite de selos novos é a meta do cartão. Se a meta for alterada para um
-  número menor, o saldo anterior é preservado e pode ser resgatado em etapas.
-- Em Detalhes, pode editar dados, arquivar, gerar um novo código, consultar
-  o histórico ou enviar o cadastro à lixeira.
-- Lixeira e Arquivados permitem restaurar. A exclusão definitiva é irreversível
-  no sistema e exige confirmação digitada. Um número arquivado ou na lixeira
-  continua reservado ao cadastro até ser restaurado ou apagado.
-
-### O cliente
-
-- Acessa o endereço principal, sem `/admin`.
-- Visualiza a loja e o cartão; cria conta com nome e WhatsApp.
-- Ao cadastrar, recebe um código privado. Deve guardar esse código para entrar
-  em outro celular; o navegador também mantém o acesso por cookie seguro.
-- O cliente não consegue lançar selos nem validar resgates.
-- O WhatsApp sozinho não autentica ninguém, evitando que outra pessoa assuma
-  o cartão apenas conhecendo um número de telefone.
-- Se perder o código, o administrador pode gerar outro após verificar sua
-  identidade. Isso invalida o acesso anterior.
-- A atualização dos selos acontece ao abrir a página, recarregar ou clicar
-  em **Atualizar meu cartão**.
-
-## 3. Uma instalação por empresa
-
-Para cada cliente da Viralize, copie o projeto para um novo repositório e repita
-as etapas de criação do banco, Worker de nome exclusivo e chave de instalação.
-**Nunca compartilhe o mesmo Database ID entre empresas** se você quer
-isolamento de dados. Você pode manter as instalações na sua conta Cloudflare
-ou separar por contas; a administração entregue ao estabelecimento é somente
-a página /admin, não o painel Cloudflare nem o repositório.
-
-## 4. Teste local (opcional)
-
-Após instalar as dependências e configurar o ID de um D1 para o projeto:
-
-```bash
-npm install
-cp .dev.vars.example .dev.vars
-# Edite .dev.vars e escolha uma chave privada.
-npm run db:local
-npm run dev
-```
-
-Acesse o endereço local que o Wrangler mostrar. O ambiente local usa banco e
-segredo próprios; suas alterações locais não aparecem no banco remoto.
-
-Para executar os testes de lógica integrados com SQLite real (Node 22.13+
-ou Node 24):
-
-```bash
-npm test
-```
-
-## 5. Segurança, operação e limitações
-
-- A senha é armazenada como hash PBKDF2 com salt, nunca como texto puro.
-- Sessões administrativas expiram após 12 horas; a troca de credenciais
-  invalida as demais sessões administrativas. O código de cliente e os tokens
-  são aleatórios e têm hash armazenado no banco.
-- O Worker controla todas as ações, valida dados, origem das requisições e
-  limita tentativas de autenticação e cadastro. As imagens são redimensionadas
-  no navegador e salvas no D1. Não são aceitos SVG ou scripts como imagem.
-- O histórico de selos é somente de leitura; correções são lançadas via remoção
-  de selo ou novo lançamento, preservando a trilha.
-- O sistema tem uma conta de administrador por instalação, não usuários separados
-  por funcionário. Caso compartilhe as credenciais da loja, não haverá
-  identificação individual de quem marcou um selo.
-- Não há autenticação por SMS/WhatsApp nem integração com a API Meta; o botão
-  comercial apenas abre uma conversa no WhatsApp.
-- Para recuperar senha administrativa esquecida, a Viralize precisará de uma
-  rotina de recuperação verificada via Cloudflare; não há recuperação automática
-  por e-mail/WhatsApp nesta versão. Guarde as credenciais em local seguro.
-- O armazenamento persiste enquanto o D1 e o projeto forem mantidos. Faça
-  backups periódicos antes de exclusões ou mudanças de infraestrutura.
-  A exclusão definitiva remove o registro e o histórico do cliente.
-- Para uso comercial, revise a política de privacidade, retenção e atendimento
-  às solicitações dos titulares. Publique a loja em HTTPS e mantenha acesso
-  restrito ao painel da Cloudflare/GitHub.
-- O ZIP contém o código-fonte e a estrutura de publicação. A implantação
-  remota depende da sua conta, criação do banco e configuração do segredo.
-- Testes automatizados foram executados contra a lógica real do Worker usando
-  um adaptador SQLite para D1. O deploy real no Cloudflare deve ser validado
-  após configurar cada instalação.
-
-Documentação oficial:
-- Workers Builds: https://developers.cloudflare.com/workers/ci-cd/builds/
-- D1: https://developers.cloudflare.com/d1/
-- Secrets: https://developers.cloudflare.com/workers/configuration/secrets/
+- Node 22.13+ ou Node 24 para testes: `npm test`. O adaptador de D1 usa
+  SQLite real para verificar regras do Worker.
+- O decodificador QR utiliza a API nativa quando disponível e jsQR 1.4.0
+  (Apache-2.0) como alternativa. A biblioteca é preparada como asset local
+  pelo comando de deploy; a câmera e as fotos de QR são processadas no
+  dispositivo, não enviadas a um serviço externo.
+- Dependências de conversão: heic-to 1.6.7, utif 3.1.0 e pako 1.0.11.
+- O servidor mantém dados e sessões no D1. O service worker não grava
+  informações de clientes nem o painel em cache. O app precisa de internet.
+- Se uma instalação PWA usar sessão separada do navegador, o cliente pode
+  recuperar o cartão pelo código privado.
+- A câmera depende de HTTPS, do dispositivo, das permissões do navegador e
+  da biblioteca preparada no build. A alternativa por código continua
+  funcionando mesmo sem câmera.
+- Testes automatizados: login, registro, selos manuais, histórico, recuperação,
+  arquivamento, manifesto PWA, consulta por QR, bloqueio de repetição,
+  autorização de administrador e simulação do fluxo de leitura/confirmar.
+- Ainda é preciso validar a câmera real em um Android/iPhone e o build real
+  na conta Cloudflare.
