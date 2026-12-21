@@ -1,5 +1,5 @@
 const defaults = {
-  businessName: "Meu estabelecimento", logo: "", goal: 10,
+  businessName: "Meu estabelecimento", logo: "", icon192: "", icon512: "", goal: 10,
   rewardName: "Sua recompensa", rewardImage: "", rewardStatus: "active",
   productTitle: "Compre, acumule e ganhe!", productDescription: "A cada compra válida, ganhe um selo. Complete seu cartão e resgate a recompensa no estabelecimento.", productStatus: "active",
   address: "", whatsapp: "", contactStatus: "active",
@@ -35,9 +35,9 @@ const color=(v,f)=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:f;
 const status=v=>["active","archived","trash"].includes(v)?v:"active";
 async function body(req){const raw=await req.text();if(raw.length>MAX_BODY)fail(413,"Arquivo muito grande.");try{const b=JSON.parse(raw||"{}");if(!b||Array.isArray(b)||typeof b!=="object")throw 0;return b;}catch{fail(400,"Dados inválidos.");}}
 async function settings(db){const row=await db.prepare("SELECT data FROM config WHERE id=1").first();return {...defaults,...(row?JSON.parse(row.data):{})};}
-function publicSettings(s){const p={...s};if(p.rewardStatus!=="active"){p.rewardName="Recompensa";p.rewardImage="";}if(p.productStatus!=="active"){p.productTitle="";p.productDescription="";}if(p.contactStatus!=="active"){p.address="";p.whatsapp="";}return p;}
+function publicSettings(s){const p={...s};delete p.icon192;delete p.icon512;if(p.rewardStatus!=="active"){p.rewardName="Recompensa";p.rewardImage="";}if(p.productStatus!=="active"){p.productTitle="";p.productDescription="";}if(p.contactStatus!=="active"){p.address="";p.whatsapp="";}return p;}
 function normalizeConfig(b){
-  const s={...defaults};s.businessName=validName(b.businessName);s.logo=img(b.logo);
+  const s={...defaults};s.businessName=validName(b.businessName);s.logo=img(b.logo);s.icon192=img(b.icon192);s.icon512=img(b.icon512);
   s.goal=Number(b.goal);if(!Number.isInteger(s.goal)||s.goal<2||s.goal>30)fail(400,"Escolha entre 2 e 30 selos.");
   s.rewardName=str(b.rewardName,120);s.rewardImage=img(b.rewardImage);s.rewardStatus=status(b.rewardStatus);
   s.productTitle=str(b.productTitle,120);s.productDescription=str(b.productDescription,1500);s.productStatus=status(b.productStatus);
@@ -143,6 +143,33 @@ async function api(req,env,url){
   }
   if(!path.startsWith("/api/admin/"))fail(404,"Rota não encontrada.");
   await requireAdmin(req,db);
+  // QR do cartão é um identificador, nunca um token de acesso ou autorização.
+  const scanId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const scanCustomer=(c,goal)=>({customer:{id:c.id,name:c.name,phone:c.phone,points:c.points,redemptions:c.redemptions,status:c.status,updatedAt:c.updated_at},goal});
+  if(path==="/api/admin/scan"&&method==="POST"){
+    const b=await body(req),raw=str(b.code,100).trim(),code=raw.replace(/^VF1:/i,"").toLowerCase();
+    let c;
+    if(scanId.test(code)){
+      c=await db.prepare("SELECT "+customerColumns+" FROM customers WHERE id=?").bind(code).first();
+    }else if(/^[0-9a-f]{8}$/.test(code)){
+      const r=await db.prepare("SELECT "+customerColumns+" FROM customers WHERE substr(replace(id,'-',''),-8)=? LIMIT 2").bind(code).all();
+      if(r.results.length>1)fail(409,"Mais de um cartão tem esse código curto. Leia o QR Code completo ou procure pelo WhatsApp.");
+      c=r.results[0];
+    }else fail(400,"Este código não é um cartão de fidelidade Viralize.");
+    if(!c)fail(404,"Cartão não encontrado neste estabelecimento.");
+    if(c.status!=="active")fail(409,"Este cartão está arquivado ou na lixeira. Restaure o cadastro antes de adicionar selos.");
+    return json(scanCustomer(c,(await settings(db)).goal));
+  }
+  if(path==="/api/admin/scan/confirm"&&method==="POST"){
+    const b=await body(req),id=str(b.id,36).toLowerCase(),points=b.expectedPoints,updatedAt=str(b.updatedAt,60);
+    if(!scanId.test(id)||!Number.isInteger(points)||points<0||!updatedAt)fail(400,"Leia e confira o cartão antes de confirmar a compra.");
+    const goal=(await settings(db)).goal;
+    if(points>=goal)fail(409,"Cartão completo. Registre o resgate antes de adicionar outro selo.");
+    // Atualização atômica: evita duplo clique e repetição da mesma confirmação.
+    const c=await db.prepare("UPDATE customers SET points=points+1,updated_at=datetime('now') WHERE id=? AND status='active' AND points=? AND updated_at=? AND points<? RETURNING "+customerColumns).bind(id,points,updatedAt,goal).first();
+    if(!c)fail(409,"O cartão foi alterado. Leia novamente para confirmar o saldo atual.");
+    return json(scanCustomer(c,goal));
+  }
   if(path==="/api/admin/settings"&&method==="GET")return json({settings:await settings(db)});
   if(path==="/api/admin/settings"&&method==="PUT"){
     const s=normalizeConfig(await body(req));
@@ -201,14 +228,51 @@ async function api(req,env,url){
 }
 function secure(response){
   const h=new Headers(response.headers);
+  h.set("Permissions-Policy","camera=(self), microphone=(), geolocation=()");
   h.set("X-Content-Type-Options","nosniff");h.set("Referrer-Policy","no-referrer");h.set("X-Frame-Options","DENY");
-  h.set("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
+  h.set("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
   return new Response(response.body,{status:response.status,headers:h});
+}
+// O manifesto e os ícones respeitam a identidade de cada instalação.
+async function pwaSettings(env){
+ try{return env.DB?await settings(env.DB):{...defaults};}
+ catch{return {...defaults};}
+}
+async function manifestResponse(env){
+ const s=await pwaSettings(env),name=str(s.businessName,100)||defaults.businessName;
+ const background=color(s.background,defaults.background);
+ const manifest={
+  id:"/",name:name+" • Fidelidade",short_name:name.slice(0,28),
+  description:"Acompanhe seus selos e recompensas.",
+  lang:"pt-BR",start_url:"/",scope:"/",display:"standalone",
+  theme_color:background,background_color:background,
+  icons:[
+   {src:"/pwa-icon-192.png",sizes:"192x192",type:"image/png",purpose:"any"},
+   {src:"/pwa-icon-512.png",sizes:"512x512",type:s.icon512?.startsWith("data:image/jpeg;")?"image/jpeg":"image/png",purpose:"any"}
+  ]
+ };
+ return new Response(JSON.stringify(manifest),{headers:{"Content-Type":"application/manifest+json; charset=utf-8","Cache-Control":"no-store"}});
+}
+async function pwaIcon(req,env,size){
+ const s=await pwaSettings(env),value=s["icon"+size]||"";
+ // Only a previously validated PNG/JPEG, generated as a square in the admin.
+ const match=value.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+ if(match&&(size!==192||match[1]==="png")){
+  const bytes=Uint8Array.from(atob(match[2]),c=>c.charCodeAt(0));
+  return new Response(bytes,{headers:{"Content-Type":"image/"+match[1],"Cache-Control":"no-cache"}});
+ }
+ const url=new URL("/icons/app-"+size+".png",req.url);
+ const r=await env.ASSETS.fetch(new Request(url,req));
+ const headers=new Headers(r.headers);headers.set("Cache-Control","no-cache");
+ return new Response(r.body,{status:r.status,headers});
 }
 export default {async fetch(req,env){
   const url=new URL(req.url);
   try{
     if(url.pathname.startsWith("/api/"))return secure(await api(req,env,url));
+    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/manifest.webmanifest")return secure(await manifestResponse(env));
+    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/pwa-icon-192.png")return secure(await pwaIcon(req,env,192));
+    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/pwa-icon-512.png")return secure(await pwaIcon(req,env,512));
     if(url.pathname==="/admin"||url.pathname==="/admin/"){url.pathname="/";return secure(await env.ASSETS.fetch(new Request(url,req)));}
     return secure(await env.ASSETS.fetch(req));
   }catch(e){if(e instanceof ApiError)return secure(json({error:e.message},e.status));console.error("Falha interna:",e?.message);return secure(json({error:"Não foi possível concluir a operação. Confira a configuração do banco e tente novamente."},500));}
